@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CricRec Pro</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #00f2ff;
+            --bg: #000000;
+            --card-bg: #111111;
+            --accent: #ff3b30;
+            --ui-scale: 1;
+            --s-font: calc(1rem * var(--ui-scale));
+            --s-pad: calc(20px * var(--ui-scale));
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
+        body { background: var(--bg); color: #fff; height: 100vh; overflow: hidden; font-size: var(--s-font); }
+
+        /* VIEW MANAGEMENT */
+        .view { display: none; height: 100vh; width: 100vw; position: absolute; flex-direction: column; overflow-y: auto; }
+        .view.active { display: flex; }
+
+        /* --- HOME SCREEN (CricCam Dashboard) --- */
+        #home-view { padding: var(--s-pad); padding-bottom: 100px; }
+        .section-title { font-size: 0.7rem; font-weight: 800; color: #666; letter-spacing: 2px; margin: 20px 0 10px; text-transform: uppercase; }
+        
+        .main-card { 
+            height: calc(180px * var(--ui-scale)); background: #222; border-radius: 12px; margin-bottom: 15px;
+            background-size: cover; background-position: center; position: relative;
+            display: flex; align-items: flex-end; padding: var(--s-pad); overflow: hidden;
+        }
+        .main-card::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,0.8), transparent); }
+        .main-card h2 { position: relative; z-index: 2; font-weight: 900; font-style: italic; font-size: 1.5rem; }
+
+        .grid-container { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .sub-card { 
+            height: calc(120px * var(--ui-scale)); background: var(--card-bg); border-radius: 12px;
+            display: flex; flex-direction: column; justify-content: flex-end; padding: 15px;
+            background-size: cover; background-position: center; position: relative; border: 1px solid #222;
+        }
+        .sub-card h3 { font-size: 0.9rem; position: relative; z-index: 2; }
+
+        /* --- RECORDING SCREEN (The Core Feature) --- */
+        #recording-view { overflow: hidden; }
+        .cam-layer { position: absolute; inset: 0; background: #000; z-index: 0; }
+        #cam-feed { width: 100%; height: 100%; object-fit: cover; }
+
+        /* Adjustable Lines Overlay */
+        .overlay { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+        .crease { position: absolute; background: rgba(255,255,255,0.5); pointer-events: all; }
+        .crease-h { height: 2px; width: 100%; cursor: ns-resize; border-bottom: 1px solid rgba(0,0,0,0.5); }
+        .crease-v { width: 2px; height: 100%; cursor: ew-resize; }
+
+        /* Broadcast Scoreboard */
+        .hud-top { position: absolute; top: var(--s-pad); left: var(--s-pad); right: var(--s-pad); z-index: 10; pointer-events: none; }
+        .score-pill { 
+            background: rgba(0,0,0,0.85); padding: 10px 15px; border-radius: 4px; border-left: 4px solid var(--primary); 
+            display: inline-flex; align-items: center; gap: 15px; pointer-events: auto;
+        }
+        .speed { color: var(--primary); font-weight: 900; font-size: 1.2rem; }
+
+        .rec-btn {
+            width: calc(80px * var(--ui-scale)); height: calc(80px * var(--ui-scale));
+            border-radius: 50%; background: #fff; border: 6px solid rgba(255,255,255,0.2);
+            position: absolute; bottom: 100px; left: 50%; transform: translateX(-50%); z-index: 20;
+        }
+        .recording .rec-btn { background: var(--accent); border-radius: 15%; scale: 0.8; }
+
+        /* --- NAVIGATION --- */
+        nav { 
+            position: fixed; bottom: 0; width: 100%; height: calc(75px * var(--ui-scale)); 
+            display: flex; justify-content: space-around; align-items: center; background: #000;
+            border-top: 1px solid #222; z-index: 100;
+        }
+        nav div { font-size: 0.6rem; color: #555; text-align: center; text-transform: uppercase; font-weight: 800; }
+        nav div.active { color: var(--primary); }
+        nav i { font-size: 1.4rem; margin-bottom: 4px; display: block; }
+
+        /* SCALE MODAL */
+        .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 20px; }
+        .modal-content { width: 100%; max-width: 400px; background: #111; padding: 20px; border-radius: 15px; }
+
+        input[type="range"] { width: 100%; accent-color: var(--primary); margin: 20px 0; }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <section id="home-view" class="view active">
+        <h1 style="font-weight: 900; letter-spacing: -1px; margin-bottom: 20px;">CRICREC PRO</h1>
+        
+        <div class="section-title">Record</div>
+        <div class="main-card" style="background-image: url('https://images.unsplash.com/photo-1531415074968-036ba1b575da?q=80&w=1000');" onclick="showView('recording-view')">
+            <h2>START MATCH</h2>
+        </div>
+
+        <div class="section-title">Manage</div>
+        <div class="grid-container">
+            <div class="sub-card" style="background-image: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.5)), url('https://images.unsplash.com/photo-1540747913346-19e3ad6466b9?q=80&w=500');">
+                <h3>Recordings</h3>
+            </div>
+            <div class="sub-card" style="background-image: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.5)), url('https://images.unsplash.com/photo-1512718903780-30235b78c762?q=80&w=500');">
+                <h3>Highlights</h3>
+            </div>
+        </div>
+    </section>
+
+    <section id="recording-view" class="view">
+        <div class="cam-layer">
+            <video id="cam-feed" autoplay playsinline muted></video>
+            <div class="overlay">
+                <div id="crease-h" class="crease crease-h" style="top: 70%;"></div>
+                <div id="crease-v1" class="crease crease-v" style="left: 15%;"></div>
+                <div id="crease-v2" class="crease crease-v" style="left: 85%;"></div>
+            </div>
+        </div>
+
+        <div class="hud-top">
+            <div class="score-pill">
+                <div style="line-height: 1.1;">
+                    <span id="live-score" style="font-weight: 900; font-size: 1.1rem;">0 - 0</span><br>
+                    <small style="font-size: 0.6rem; opacity: 0.6;">0.0 OVERS</small>
+                </div>
+                <div class="speed" id="speed-val">---</div>
+            </div>
+        </div>
+
+        <div class="rec-btn" onclick="toggleRecording()"></div>
+    </section>
+
+    <div id="scale-modal" class="modal hidden">
+        <div class="modal-content">
+            <h3>UI Customization</h3>
+            <p style="font-size: 0.8rem; color: #666; margin-top: 10px;">Drag to resize buttons and text</p>
+            <input type="range" min="0.7" max="1.4" step="0.05" value="1.0" oninput="updateScale(this.value)">
+            <div style="text-align: center; font-weight: 900;" id="scale-display">1.0x</div>
+            <button onclick="toggleScale()" style="width: 100%; padding: 15px; margin-top: 20px; background: var(--primary); border: none; border-radius: 8px; font-weight: bold;">CLOSE</button>
+        </div>
+    </div>
+
+    <nav>
+        <div onclick="showView('home-view')" id="nav-home" class="active"><i class="fas fa-th-large"></i>Home</div>
+        <div onclick="showView('recording-view')" id="nav-rec"><i class="fas fa-video"></i>Live</div>
+        <div onclick="alert('History Loaded')"><i class="fas fa-history"></i>History</div>
+        <div onclick="toggleScale()"><i class="fas fa-expand-arrows-alt"></i>Resize</div>
+    </nav>
+
+    <script>
+        let isRecording = false;
+
+        function showView(id) {
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            document.querySelectorAll('nav div').forEach(d => d.classList.remove('active'));
+            if(id === 'home-view') document.getElementById('nav-home').classList.add('active');
+            if(id === 'recording-view') {
+                document.getElementById('nav-rec').classList.add('active');
+                startCamera();
+            }
+        }
+
+        async function startCamera() {
+            const stream = await navigator.mediaDevices.getUserMedia({ 
+                video: { facingMode: 'environment', frameRate: 60 } 
+            });
+            document.getElementById('cam-feed').srcObject = stream;
+        }
+
+        function toggleRecording() {
+            isRecording = !isRecording;
+            document.getElementById('recording-view').classList.toggle('recording', isRecording);
+            if(isRecording) {
+                document.getElementById('speed-val').innerText = (Math.floor(Math.random()*20)+115) + " km/h";
+            }
+        }
+
+        function updateScale(val) {
+            document.documentElement.style.setProperty('--ui-scale', val);
+            document.getElementById('scale-display').innerText = val + "x";
+            localStorage.setItem('cric_scale', val);
+        }
+
+        function toggleScale() { document.getElementById('scale-modal').classList.toggle('hidden'); }
+
+        function setupDrag(el, axis) {
+            let dragging = false;
+            const start = () => dragging = true;
+            const stop = () => dragging = false;
+            const move = (e) => {
+                if(!dragging) return;
+                const pos = e.touches ? e.touches[0] : e;
+                if(axis === 'y') el.style.top = pos.clientY + 'px';
+                if(axis === 'x') el.style.left = pos.clientX + 'px';
+            }
+            el.addEventListener('mousedown', start); el.addEventListener('touchstart', start);
+            window.addEventListener('mouseup', stop); window.addEventListener('touchend', stop);
+            window.addEventListener('mousemove', move); window.addEventListener('touchmove', move);
+        }
+
+        window.onload = () => {
+            setupDrag(document.getElementById('crease-h'), 'y');
+            setupDrag(document.getElementById('crease-v1'), 'x');
+            setupDrag(document.getElementById('crease-v2'), 'x');
+            const saved = localStorage.getItem('cric_scale');
+            if(saved) updateScale(saved);
+        }
+    </script>
+</body>
+</html>
